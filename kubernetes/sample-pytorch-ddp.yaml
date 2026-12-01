@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pytorch-ddp-distributed-training
+  namespace: default
+  labels:
+    app: pytorch-ddp
+    workload: ai-training
+spec:
+  # 4 GPU Worker Pods đồng thời huấn luyện phân tán (PyTorch DDP / Elastic)
+  replicas: 4
+  selector:
+    matchLabels:
+      app: pytorch-ddp
+  template:
+    metadata:
+      labels:
+        app: pytorch-ddp
+    spec:
+      containers:
+        - name: pytorch-worker
+          image: pytorch/pytorch:2.2.0-cuda12.1-cudnn8-runtime
+          command: ["/bin/bash", "-c"]
+          args:
+            - |
+              echo "Khởi động PyTorch Distributed Worker...";
+              echo "Kiểm tra dữ liệu dataset tại /workspace/data...";
+              ls -la /workspace/data;
+              echo "Tạo checkpoint mẫu vào thư mục chia sẻ RWX...";
+              echo "Epoch 1 checkpoint from pod $(HOSTNAME)" > /workspace/data/checkpoints/checkpoint_$(HOSTNAME).pt;
+              echo "Checkpoint lưu thành công!";
+              sleep 3600;
+          resources:
+            limits:
+              cpu: "4"
+              memory: "16Gi"
+            requests:
+              cpu: "2"
+              memory: "8Gi"
+          volumeMounts:
+            # Mount chung cùng 1 volume RWX trên toàn bộ 4 Pods
+            - name: shared-dataset-and-checkpoints
+              mountPath: /workspace/data
+      volumes:
+        - name: shared-dataset-and-checkpoints
+          persistentVolumeClaim:
+            claimName: ruststorfs-ddp-dataset-pvc

@@ -1,0 +1,62 @@
+# ==============================================================================
+# Giá trị cấu hình mặc định cho Helm Chart ruststorfs-csi
+# ==============================================================================
+
+global:
+  imageRegistry: ""
+  imagePullSecrets: []
+
+driver:
+  name: csi.ruststorfs.io
+  mdsAddr: "ruststorfs-mds.ruststorfs-system.svc.cluster.local:9000"
+  datanodeAddr: "ruststorfs-datanode.ruststorfs-system.svc.cluster.local:9001"
+  enableTickets: true
+
+image:
+  repository: ruststorfs/csi-driver
+  tag: v1.0.0
+  pullPolicy: IfNotPresent
+
+controller:
+  replicas: 1
+  resources:
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+    requests:
+      cpu: 100m
+      memory: 128Mi
+  sidecars:
+    provisioner:
+      image: registry.k8s.io/sig-storage/csi-provisioner:v4.0.0
+    snapshotter:
+      image: registry.k8s.io/sig-storage/csi-snapshotter:v6.3.3
+    resizer:
+      image: registry.k8s.io/sig-storage/csi-resizer:v1.9.3
+
+node:
+  resources:
+    limits:
+      cpu: 2000m
+      memory: 2Gi
+    requests:
+      cpu: 200m
+      memory: 256Mi
+  sidecars:
+    registrar:
+      image: registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.10.0
+
+storageClass:
+  create: true
+  name: ruststorfs-rwx
+  isDefault: false
+  reclaimPolicy: Delete
+  allowVolumeExpansion: true
+  parameters:
+    pool: "0"
+    tier: "hot"
+    quota_inodes: "1000000"
+    volume_id: "1"
+  mountOptions:
+    - allow_other
+    - default_permissions

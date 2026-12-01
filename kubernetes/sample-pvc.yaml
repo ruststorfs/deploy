@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ruststorfs-ddp-dataset-pvc
+  namespace: default
+  labels:
+    app: pytorch-ddp-training
+spec:
+  # Chế độ ReadWriteMany (RWX) cho phép hàng trăm Pod đồng thời mount
+  accessModes:
+    - ReadWriteMany
+  # Sử dụng StorageClass của ruststorfs
+  storageClassName: ruststorfs-rwx
+  resources:
+    requests:
+      # Yêu cầu dung lượng 200 GiB (sẽ kích hoạt tạo Subvolume Quota 200GiB trên MDS)
+      storage: 200Gi

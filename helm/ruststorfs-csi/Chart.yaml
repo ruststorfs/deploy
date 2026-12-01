@@ -1,0 +1,17 @@
+apiVersion: v2
+name: ruststorfs-csi
+description: Official Helm chart for ruststorfs Kubernetes CSI Driver (ReadWriteMany - RWX)
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+keywords:
+  - storage
+  - csi
+  - ruststorfs
+  - rwx
+  - distributed-storage
+  - ai-training
+  - pytorch
+maintainers:
+  - name: ruststorfs contributors
+    url: https://github.com/ruststorfs/ruststorfs

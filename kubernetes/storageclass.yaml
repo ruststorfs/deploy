@@ -1,0 +1,31 @@
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: ruststorfs-rwx
+  annotations:
+    storageclass.kubernetes.io/is-default-class: "false"
+provisioner: csi.ruststorfs.io
+# Chính sách thu hồi: Delete (tự động giải phóng Subvolume trên MDS khi xóa PVC)
+reclaimPolicy: Delete
+# Kích hoạt tính năng Online Volume Expansion (tự động cập nhật Quota không cần dừng Pod)
+allowVolumeExpansion: true
+# Cơ chế cấp phát: Immediate (cấp phát Subvolume ngay khi tạo PVC)
+volumeBindingMode: Immediate
+# Tùy chọn mount truyền cho FUSE Client
+mountOptions:
+  - allow_other
+  - default_permissions
+parameters:
+  # Storage Pool ID hoặc tên Pool lưu trữ
+  pool: "0"
+  # Phân tầng lưu trữ: hot (NVMe SQPOLL) hoặc warm (SSD Replicated) hoặc cold (HDD EC)
+  tier: "hot"
+  # Hạn mức số lượng tệp tối đa (Inode Quota) cho Subvolume
+  quota_inodes: "1000000"
+  # Volume ID gốc trên ruststorfs MDS (mặc định "1")
+  volume_id: "1"
+  # Cấu hình Multi-Tenancy:
+  # - Nếu chỉ định "tenant: <id|name>", toàn bộ PVCs dùng StorageClass này thuộc về Tenant đó.
+  # - Nếu để trống / bỏ comment, CSI Driver tự động ánh xạ Kubernetes Namespace của PVC thành Tenant!
+  # tenant: "team-nlp"
+

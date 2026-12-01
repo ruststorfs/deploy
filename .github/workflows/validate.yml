@@ -1,0 +1,25 @@
+name: Validate Configs
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate JSON & YAML files
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 -c '
+          import glob, json, yaml
+          for f in glob.glob("grafana/**/*.json", recursive=True):
+              json.load(open(f))
+              print("OK JSON:", f)
+          for f in glob.glob("kubernetes/**/*.yaml", recursive=True) + glob.glob("prometheus/**/*.yml", recursive=True):
+              list(yaml.safe_load_all(open(f)))
+              print("OK YAML:", f)
+          '

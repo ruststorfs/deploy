@@ -1,0 +1,57 @@
+groups:
+  - name: ruststorfs_tenant_alerts
+    rules:
+      - alert: RustStorTenantQuotaWarning
+        expr: (ruststor_tenant_used_bytes / (ruststor_tenant_quota_bytes > 0)) * 100 > 80
+        for: 5m
+        labels:
+          severity: warning
+          component: multi-tenancy
+        annotations:
+          summary: "Tenant storage quota warning: {{ $labels.tenant }}"
+          description: "Tenant {{ $labels.tenant }} (ID {{ $labels.id }}) has consumed {{ $value | printf \"%.1f\" }}% of allocated storage quota (> 80%)."
+          runbook_url: "https://github.com/ruststorfs/ruststorfs/blob/main/docs/architecture/10-cli-and-observability-outputs.md"
+
+      - alert: RustStorTenantQuotaCritical
+        expr: (ruststor_tenant_used_bytes / (ruststor_tenant_quota_bytes > 0)) * 100 > 90
+        for: 2m
+        labels:
+          severity: critical
+          component: multi-tenancy
+        annotations:
+          summary: "Tenant storage quota near exhaustion: {{ $labels.tenant }}"
+          description: "Tenant {{ $labels.tenant }} (ID {{ $labels.id }}) has consumed {{ $value | printf \"%.1f\" }}% of storage quota (> 90%). Incoming writes risk ENOSPC."
+          runbook_url: "https://github.com/ruststorfs/ruststorfs/blob/main/docs/architecture/10-cli-and-observability-outputs.md"
+
+      - alert: RustStorTenantInodeExhaustion
+        expr: (ruststor_tenant_used_inodes / (ruststor_tenant_quota_inodes > 0)) * 100 > 85
+        for: 5m
+        labels:
+          severity: warning
+          component: multi-tenancy
+        annotations:
+          summary: "Tenant inode quota near exhaustion: {{ $labels.tenant }}"
+          description: "Tenant {{ $labels.tenant }} (ID {{ $labels.id }}) has consumed {{ $value | printf \"%.1f\" }}% of total inode quota (> 85%)."
+          runbook_url: "https://github.com/ruststorfs/ruststorfs/blob/main/docs/architecture/10-cli-and-observability-outputs.md"
+
+      - alert: RustStorTenantSuspended
+        expr: ruststor_tenant_status == 2
+        for: 1m
+        labels:
+          severity: info
+          component: multi-tenancy
+        annotations:
+          summary: "Tenant service is suspended: {{ $labels.tenant }}"
+          description: "Tenant {{ $labels.tenant }} (ID {{ $labels.id }}) has been transitioned to Suspended. All mount tickets and I/O access are frozen."
+          runbook_url: "https://github.com/ruststorfs/ruststorfs/blob/main/docs/architecture/10-cli-and-observability-outputs.md"
+
+      - alert: RustStorTenantVolumeLimitReached
+        expr: ruststor_tenant_volume_count >= on(tenant, id) (ruststor_tenant_max_volumes > 0)
+        for: 5m
+        labels:
+          severity: warning
+          component: multi-tenancy
+        annotations:
+          summary: "Tenant volume ceiling reached: {{ $labels.tenant }}"
+          description: "Tenant {{ $labels.tenant }} (ID {{ $labels.id }}) has reached the maximum allowed number of volumes ({{ $value }})."
+          runbook_url: "https://github.com/ruststorfs/ruststorfs/blob/main/docs/architecture/10-cli-and-observability-outputs.md"

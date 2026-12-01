@@ -1,0 +1,141 @@
+# ==============================================================================
+# RustStorFS Kubernetes CSI Driver - Multi-Tenancy E2E Manifest Example
+# Kịch bản: 2 Đội ngũ (team-nlp & team-cv) ở 2 Namespaces khác nhau
+# Mỗi đội tự động sở hữu một Tenant riêng biệt với hạn ngạch dung lượng độc lập.
+# ==============================================================================
+
+---
+# 1. Khởi tạo Namespaces cho 2 Teams
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: team-nlp
+  labels:
+    tenant: team-nlp
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: team-cv
+  labels:
+    tenant: team-cv
+
+---
+# 2. StorageClass hỗ trợ Tự Động Ánh Xạ Kubernetes Namespace -> Tenant
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: ruststorfs-auto-tenant
+provisioner: csi.ruststorfs.io
+reclaimPolicy: Delete
+allowVolumeExpansion: true
+volumeBindingMode: Immediate
+mountOptions:
+  - allow_other
+  - default_permissions
+parameters:
+  pool: "0"
+  tier: "hot"
+  quota_inodes: "2000000"
+  # Lưu ý: Không cấu hình "tenant" ở đây để CSI Driver tự động nhận diện
+  # Namespace của PVC (csi.storage.k8s.io/pvc/namespace) làm Tenant Name trên MDS.
+
+---
+# 3. PVC của Team NLP (Yêu cầu 100GiB từ Tenant "team-nlp")
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nlp-llm-dataset-pvc
+  namespace: team-nlp
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: ruststorfs-auto-tenant
+  resources:
+    requests:
+      storage: 100Gi
+
+---
+# 4. PVC của Team Computer Vision (Yêu cầu 150GiB từ Tenant "team-cv")
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cv-images-dataset-pvc
+  namespace: team-cv
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: ruststorfs-auto-tenant
+  resources:
+    requests:
+      storage: 150Gi
+
+---
+# 5. Huấn Luyện AI Phân Tán Cho Team NLP (PyTorch DDP)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nlp-training-worker
+  namespace: team-nlp
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: nlp-training
+  template:
+    metadata:
+      labels:
+        app: nlp-training
+    spec:
+      containers:
+        - name: trainer
+          image: pytorch/pytorch:2.2.0-cuda12.1-cudnn8-runtime
+          command: ["sh", "-c"]
+          args:
+            - |
+              echo "Worker $(HOSTNAME) mounted team-nlp storage successfully!"
+              mkdir -p /workspace/nlp_checkpoints
+              echo "NLP Checkpoint $(date)" > /workspace/nlp_checkpoints/ckpt_$(HOSTNAME).log
+              sleep 3600
+          volumeMounts:
+            - name: nlp-storage
+              mountPath: /workspace
+      volumes:
+        - name: nlp-storage
+          persistentVolumeClaim:
+            claimName: nlp-llm-dataset-pvc
+
+---
+# 6. Huấn Luyện AI Phân Tán Cho Team Computer Vision
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cv-training-worker
+  namespace: team-cv
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: cv-training
+  template:
+    metadata:
+      labels:
+        app: cv-training
+    spec:
+      containers:
+        - name: trainer
+          image: pytorch/pytorch:2.2.0-cuda12.1-cudnn8-runtime
+          command: ["sh", "-c"]
+          args:
+            - |
+              echo "Worker $(HOSTNAME) mounted team-cv storage successfully!"
+              mkdir -p /workspace/cv_checkpoints
+              echo "CV Checkpoint $(date)" > /workspace/cv_checkpoints/ckpt_$(HOSTNAME).log
+              sleep 3600
+          volumeMounts:
+            - name: cv-storage
+              mountPath: /workspace
+      volumes:
+        - name: cv-storage
+          persistentVolumeClaim:
+            claimName: cv-images-dataset-pvc
